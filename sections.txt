@@ -1,0 +1,32 @@
+1 Introduction
+14 Getting Started with AWS
+24 IAM
+41 EC2 Basics|ec2-fundamentals
+78 EC2 Associate|cli
+94 EC2 Instance Storage|ebs efs
+119 High Availability and Scalability
+161 RDS Aurora and ElastiCache
+194 Route 53|route53
+228 Classic Solutions Architecture
+268 Amazon S3|s3
+294 S3 Advanced
+314 S3 Security|s3-advanced/*.sh
+337 CloudFront and Global Accelerator
+352 AWS Storage Extras
+377 Integration and Messaging|sqs kinesis
+416 Containers on AWS
+441 Serverless Overview|api-gateway
+494 Serverless Architectures
+516 Databases in AWS
+530 Data and Analytics|s3-advanced/*.sql
+563 Machine Learning
+578 Monitoring Audit and Performance
+622 Advanced Identity
+651 Security and Encryption|kms ssm
+700 Amazon VPC
+778 Disaster Recovery and Migrations
+805 More Solutions Architecture
+827 Other Services|cloudformation
+855 White Papers and Architectures
+862 Exam Review and Tips
+878 Congratulations

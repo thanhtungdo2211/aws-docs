@@ -1,0 +1,14 @@
+/source/
+*.pdf
+**/labs/
+.env*
+.aws/
+*.pem
+*.key
+*.p12
+*.tfstate*
+.terraform/
+.venv/
+__pycache__/
+.DS_Store
+Thumbs.db
