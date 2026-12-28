@@ -1,6 +1,6 @@
 # 11 · Amazon S3
 
-[Mục lục](../../README.md) · [Slide 268–293](slides.pdf) · [Lab](labs/)
+[Mục lục](../../README.md) · [Report chi tiết](report.md) · [Slide 268–293](slides.pdf) · [Lab](labs/)
 
 ## Ý chính
 

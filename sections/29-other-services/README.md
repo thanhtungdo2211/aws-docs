@@ -1,6 +1,6 @@
 # 29 · Other Services
 
-[Mục lục](../../README.md) · [Slide 832–859](slides.pdf) · [Lab](labs/)
+[Mục lục](../../README.md) · [Report IaC và CI/CD](report-iac-cicd.md) · [Slide 832–859](slides.pdf) · [Lab](labs/)
 
 ## Ý chính
 

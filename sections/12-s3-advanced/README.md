@@ -1,6 +1,6 @@
 # 12 · S3 Advanced
 
-[Mục lục](../../README.md) · [Slide 294–313](slides.pdf)
+[Mục lục](../../README.md) · [Report chi tiết](report.md) · [Slide 294–313](slides.pdf)
 
 ## Ý chính
 

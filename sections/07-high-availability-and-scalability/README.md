@@ -1,6 +1,6 @@
 # 07 · High Availability and Scalability
 
-[Mục lục](../../README.md) · [Slide 119–160](slides.pdf)
+[Mục lục](../../README.md) · [Report chi tiết](report.md) · [Slide 119–160](slides.pdf)
 
 ## Ý chính
 

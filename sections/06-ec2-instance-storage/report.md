@@ -2,7 +2,7 @@
 
 [Mục lục](../../README.md) · [Ghi chú](README.md) · [Slide](slides.pdf) · [Lab](labs/) · [Sổ câu sai](../../review.md)
 
-Số trang (tr.) tính theo PDF của chương. Phần **Ngoài slide** lấy từ tài liệu AWS, kiểm tra ngày 25/12/2026. Câu hỏi luyện tập do Claude soạn theo phong cách SAA-C03, không phải đề thi thật.
+Số trang (tr.) tính theo PDF của chương. Phần **Ngoài slide** lấy từ tài liệu AWS, kiểm tra ngày 25–28/12/2026. Câu hỏi luyện tập do Claude soạn theo phong cách SAA-C03, không phải đề thi thật.
 
 ## 1. Tóm tắt trong một phút
 
@@ -18,7 +18,18 @@ Ba loại lưu trữ, chọn theo hai câu hỏi: **mất dữ liệu có sao kh
 | Trả tiền | Kèm giá máy | Theo dung lượng **cấp phát** | Theo dung lượng **sử dụng** |
 | Hệ điều hành | Mọi loại | Mọi loại | Chỉ Linux |
 
-Dữ liệu dùng qua API, không cần mount như ổ đĩa, thường thuộc về **S3** ([section 11](../11-amazon-s3/README.md)).
+Dữ liệu dùng qua API, không cần mount như ổ đĩa, thường thuộc về **S3** ([section 11](../11-amazon-s3/report.md)).
+
+```mermaid
+flowchart TD
+  a{"Truy cập như file<br/>hay qua API?"} -->|"API"| s3["S3"]
+  a -->|"File, ổ đĩa"| b{"Mất khi stop<br/>có sao không?"}
+  b -->|"Không sao, cần nhanh nhất"| is["Instance store"]
+  b -->|"Phải giữ"| c{"Nhiều máy, nhiều AZ<br/>cùng dùng?"}
+  c -->|"Không"| ebs["EBS"]
+  c -->|"Có, Linux"| efs["EFS"]
+  c -->|"Có, Windows"| fsx["FSx for Windows"]
+```
 
 ## 2. Kiến thức cần hiểu
 
@@ -34,6 +45,16 @@ Dữ liệu dùng qua API, không cần mount như ổ đĩa, thường thuộc 
 - Bản sao tại một thời điểm. Không bắt buộc tháo volume, nhưng nên làm để dữ liệu nhất quán.
 - **Chuyển AZ**: snapshot → tạo volume mới ở AZ đích. **Chuyển Region**: snapshot → copy sang Region → tạo volume.
 - **Ngoài slide:** snapshot là gia tăng (incremental); snapshot sau chỉ lưu block đã đổi.
+- Tạo snapshot có dùng I/O của volume, nên tránh lúc tải cao (tr. 24).
+
+```mermaid
+flowchart LR
+  v1["Volume<br/>AZ-a"] -->|"snapshot"| sn["Snapshot<br/>thuộc Region"]
+  sn -->|"tạo volume"| v2["Volume mới<br/>AZ-b"]
+  sn -->|"copy"| sn2["Snapshot<br/>Region khác"]
+  sn2 --> v3["Volume mới<br/>Region khác"]
+  sn -->|"copy + mã hóa"| sn3["Snapshot<br/>đã mã hóa"]
+```
 
 | Tính năng | Dùng để | Điều cần nhớ |
 |---|---|---|
@@ -75,13 +96,15 @@ Cách làm phổ biến: phần nặng, ít đổi vào AMI; phần nhỏ, theo 
 | **st1** (HDD) | 500 | 500 MiB/s | **Không** | Big data, log, đọc tuần tự |
 | **sc1** (HDD) | 250 | 250 MiB/s | **Không** | Ít truy cập, rẻ nhất |
 
-- **gp2 và gp3:** gp2 có 3 IOPS mỗi GiB, muốn nhanh hơn phải mua ổ lớn hơn. gp3 có sẵn 3.000 IOPS và 125 MiB/s, tăng IOPS và throughput độc lập với dung lượng.
+- **io1 và io2:** IOPS mua riêng, tối đa 50 IOPS mỗi GiB với io1 và 1.000 với io2 Block Express. io1 trên máy không dùng Nitro chỉ tới 32.000 (tr. 14).
+- **st1 và sc1:** từ 125 GiB tới 16 TiB (tr. 15).
+- **gp2 và gp3:** gp2 có 3 IOPS mỗi GiB, muốn nhanh hơn phải mua ổ lớn hơn, tối đa 16.000 ở 5.334 GiB. Ổ gp2 nhỏ được **burst tới 3.000 IOPS**, hết credit thì chậm lại (tr. 13). gp3 có sẵn 3.000 IOPS và 125 MiB/s, tăng IOPS và throughput độc lập với dung lượng.
 - **IOPS** quan trọng với đọc ghi nhỏ, ngẫu nhiên (database). **Throughput** quan trọng với đọc ghi lớn, tuần tự (log, model weight).
 - Hiệu năng thật còn bị giới hạn bởi băng thông EBS của loại máy.
 
 ### 2.6 Multi-Attach (tr. 17)
 
-- Chỉ io1 và io2, tối đa **16 máy**, cùng **một AZ**.
+- Chỉ dòng Provisioned IOPS (io1, io2, và io2a ngoài slide), tối đa **16 máy**, cùng **một AZ**.
 - Mọi máy đều đọc và ghi được, nên cần **file system hiểu cluster**. Dùng XFS hoặc EXT4 sẽ hỏng dữ liệu.
 - Không thay cho EFS.
 
@@ -101,7 +124,20 @@ Volume chưa mã hóa → snapshot → copy snapshot, bật mã hóa → volume 
 
 - NFSv4.1, nhiều máy và nhiều AZ cùng mount, tự co giãn, trả theo dung lượng dùng.
 - Kiểm soát truy cập mạng bằng security group (NFS dùng cổng 2049, **ngoài slide**).
-- Chỉ cho Linux. Giá khoảng 3 lần gp2 theo slide.
+- Chỉ cho Linux. Giá khoảng 3 lần gp2 theo slide. Mã hóa bằng KMS.
+- Mỗi AZ cần một **mount target**, có security group riêng (tr. 25). Mount bị timeout thì kiểm tra hai thứ này trước.
+
+```mermaid
+flowchart TB
+  subgraph A["AZ-a"]
+    e1["EC2 / Fargate"] -->|"NFS 2049"| m1["Mount target<br/>sg-efs"]
+  end
+  subgraph B["AZ-b"]
+    e2["EC2 / Fargate"] -->|"NFS 2049"| m2["Mount target<br/>sg-efs"]
+  end
+  m1 --> fs["EFS file system"]
+  m2 --> fs
+```
 
 | Nhóm | Lựa chọn |
 |---|---|
@@ -180,6 +216,65 @@ Nếu dùng EFS cho nhiều tenant, dùng **EFS access point** (ngoài slide) đ
 
 AMI chứa: Docker, driver GPU nếu cần, agent giám sát, image đã kéo sẵn. **Không** chứa `.env`, access key hoặc dữ liệu khách hàng, vì mọi máy và mọi người được chia sẻ AMI đều đọc được. Lấy secret lúc chạy bằng role ([section 3](../03-iam/report.md)).
 
+### 4.6 Đĩa tạm của Lambda và Fargate
+
+| | Lambda `/tmp` | Fargate | EC2 instance store |
+|---|---|---|---|
+| Dung lượng | 512 MB đến 10 GB | 20 đến 200 GiB | Theo loại máy |
+| Mất khi | Môi trường bị thu hồi | Task dừng | Stop, hibernate, terminate |
+| Dùng lại giữa các job | **Có thể** | Có, trong cùng task | Có |
+
+Ba lỗi hay gặp với worker xử lý tài liệu:
+
+1. **`/tmp` của Lambda không tự sạch.** Môi trường được dùng lại thì file của job trước vẫn còn. Hậu quả: đầy đĩa sau vài chục job, và nặng hơn là đọc nhầm file của khách hàng khác. Tạo thư mục riêng cho mỗi job và xóa trong `finally`.
+2. **Quên tính phần nở ra.** PDF 50 MB render thành ảnh từng trang, hoặc file Excel chuyển qua LibreOffice, có thể nở nhiều lần. Đo dung lượng đỉnh rồi mới đặt kích thước.
+3. **Root filesystem chỉ đọc.** Đây là cấu hình tốt cho container, nhưng heartbeat và file tạm cần một volume ghi được, mount riêng.
+
+```python
+import tempfile
+from pathlib import Path
+
+def parse_job(job_id: str, download, parse) -> dict:
+    # Thư mục riêng cho từng job, luôn được xóa kể cả khi có lỗi.
+    with tempfile.TemporaryDirectory(prefix=f"{job_id}-") as workdir:
+        source = Path(workdir) / "source"
+        download(source)
+        return parse(source, workdir=Path(workdir))
+```
+
+Kết quả phải nằm trên S3 trước khi xóa message khỏi queue. Đĩa tạm không bao giờ là nơi lưu duy nhất.
+
+### 4.7 OpenSearch vector search: thiếu RAM hay thiếu IOPS
+
+Đồ thị HNSW cần nằm trong RAM để tìm nhanh. Ước lượng theo tài liệu OpenSearch:
+
+```text
+RAM ≈ 1,1 × (4 × số chiều + 8 × m) × số vector      (byte, cho mỗi bản sao)
+```
+
+Ví dụ 1 triệu vector, 1.536 chiều, `m = 16`:
+
+- 1,1 × (6.144 + 128) × 1.000.000 ≈ 6,9 tỷ byte ≈ **6,4 GiB**.
+- Thêm một replica: khoảng **12,8 GiB** cho cả cluster.
+- Theo mặc định của OpenSearch Service, node 32 GiB RAM có khoảng **8 GiB** cho đồ thị. Vậy cần ít nhất hai node như vậy, chưa tính tăng trưởng.
+
+Khi tìm kiếm chậm, xem theo thứ tự:
+
+1. Bộ nhớ đồ thị có vượt giới hạn không? Nếu có thì thêm RAM, giảm số chiều, hoặc nén vector (quantization). Mua thêm IOPS chỉ che triệu chứng.
+2. Ghi, merge segment hoặc snapshot có đang chiếm đĩa không? Khi đó IOPS và throughput của gp3 mới là chỗ cần tăng.
+3. Mỗi trường vector có một đồ thị riêng. Hai trường vector trên một document là gấp đôi RAM.
+
+### 4.8 Vòng đời file trong pipeline tài liệu
+
+| Dữ liệu | Truy cập | Xử lý |
+|---|---|---|
+| File gốc | Nhiều trong vài ngày đầu, sau đó hiếm | S3 Standard, chuyển lớp rẻ hơn bằng lifecycle |
+| Upload nhiều phần bị bỏ dở | Không ai thấy nhưng **vẫn tính tiền** | Quy tắc hủy multipart sau vài ngày |
+| Kết quả trích xuất | Đọc thường xuyên | S3 Standard |
+| Snapshot EBS của database | Hiếm | Giữ theo hạn, archive nếu cần lâu dài |
+
+Trước khi chuyển file gốc sang **Glacier Instant Retrieval**, hỏi: có hay phải parse lại toàn bộ khi đổi model không? Lớp này đọc nhanh, nhưng tính phí lấy dữ liệu và tối thiểu 90 ngày lưu trữ. Chạy lại hàng loạt có thể tốn hơn phần đã tiết kiệm. S3 học kỹ ở [section 11](../11-amazon-s3/report.md) và [12](../12-s3-advanced/report.md).
+
 ## 5. Dấu hiệu nhận biết trong đề
 
 | Đề nhắc tới | Nghĩ ngay đến |
@@ -197,6 +292,8 @@ AMI chứa: Docker, driver GPU nếu cần, agent giám sát, image đã kéo s�
 | Khởi động nhanh, phần mềm cài sẵn | AMI |
 | Volume từ snapshot phải nhanh ngay | Fast Snapshot Restore |
 | Tải EFS khó đoán | Elastic throughput |
+| Lambda cần dùng chung file lớn hơn 10 GB giữa các lần gọi | EFS mount vào Lambda |
+| Fargate cần lưu trữ bền, dùng chung | EFS |
 
 ## 6. Câu hỏi luyện tập
 
@@ -255,7 +352,7 @@ AMI chứa: Docker, driver GPU nếu cần, agent giám sát, image đã kéo s�
 **Câu 5.** Mã hóa một EBS volume đang có dữ liệu.
 
 - A. Snapshot, copy snapshot có mã hóa, tạo volume mới, gắn thay
-- B. Bật mã hóa trong phần sửa volume
+- B. Bật mã hóa trong phần sửa volume, không cần tạo lại hay dừng máy
 - C. Gắn IAM role có quyền KMS vào EC2
 - D. Bật Delete on Termination
 
@@ -347,12 +444,184 @@ AMI chứa: Docker, driver GPU nếu cần, agent giám sát, image đã kéo s�
 
 - A. gp3 cần thời gian tích credit; đổi sang gp2
 - B. Security group giới hạn băng thông; mở thêm cổng
-- C. KMS mã hóa chậm; tắt mã hóa
+- C. KMS giải mã chậm ở lần đọc đầu; tắt mã hóa rồi tạo lại volume từ đầu
 - D. Block được tải từ snapshot trong lần đọc đầu; bật Fast Snapshot Restore
 
 <details><summary>Đáp án</summary>
 
 **D.** Đây là quá trình khởi tạo volume. gp3 không dùng burst credit, gp2 mới dùng. Mã hóa EBS ảnh hưởng độ trễ rất nhỏ.
+
+</details>
+
+**Câu 13.** Lambda xử lý tài liệu chạy tốt, nhưng sau nhiều lần gọi thì báo hết dung lượng đĩa. Mỗi file chỉ 100 MB, `/tmp` đặt 512 MB. Vì sao?
+
+- A. Lambda giữ lại `/tmp` khi dùng lại môi trường, và code không xóa file
+- B. S3 giới hạn dung lượng tải
+- C. `/tmp` dùng chung cho mọi Lambda trong tài khoản nên bị hàm khác làm đầy
+- D. IAM role thiếu quyền ghi
+
+<details><summary>Đáp án</summary>
+
+**A.** Xóa file theo từng job. Tăng `/tmp` chỉ làm lỗi đến chậm hơn.
+
+</details>
+
+**Câu 14.** Nhiều Fargate task ở hai AZ cần đọc ghi chung một bộ file, và dữ liệu phải còn sau khi task dừng.
+
+- A. Ephemeral storage 200 GiB
+- B. Instance store
+- C. io2 Multi-Attach
+- D. EFS
+
+<details><summary>Đáp án</summary>
+
+**D.** Ephemeral storage mất khi task dừng và không dùng chung. Multi-Attach chỉ trong một AZ và cần gắn vào EC2.
+
+</details>
+
+**Câu 15.** Vector search trên OpenSearch chậm dần khi số vector tăng gấp ba. CPU thấp, bộ nhớ đồ thị chạm giới hạn, đĩa đọc nhiều. Nên làm gì trước?
+
+- A. Chuyển EBS sang io2
+- B. Thêm RAM (node lớn hơn hoặc nhiều node hơn), hoặc nén vector
+- C. Chuyển dữ liệu sang EFS
+- D. Giảm số replica xuống 0 để mỗi node có ít dữ liệu phải ghi hơn
+
+<details><summary>Đáp án</summary>
+
+**B.** Đĩa đọc nhiều là hậu quả của việc đồ thị không vừa RAM. D giải phóng RAM nhưng mất dự phòng. Câu này thiên về thực tế công việc hơn là đề thi.
+
+</details>
+
+### Luyện thêm
+
+**Câu 16.** Volume gp2 100 GiB chạy nhanh vào buổi sáng, đến trưa chậm hẳn. Tải không đổi. Sửa tiết kiệm nhất?
+
+- A. Chuyển sang sc1 và tăng dung lượng để có thêm throughput
+- B. Tạo thêm snapshot
+- C. Chuyển sang gp3, có sẵn 3.000 IOPS không phụ thuộc credit
+- D. Bật Multi-Attach
+
+<details><summary>Đáp án</summary>
+
+**C.** gp2 100 GiB chỉ có 300 IOPS nền; hết burst credit thì tụt về mức đó.
+
+</details>
+
+**Câu 17.** File trên EFS được đọc nhiều trong tuần đầu, sau đó hầu như không ai mở. Giảm chi phí, không sửa ứng dụng.
+
+- A. EFS lifecycle policy chuyển sang Infrequent Access
+- B. Chuyển toàn bộ sang instance store rồi mount lại như cũ
+- C. Đổi sang Max I/O
+- D. Chép tay sang EBS
+
+<details><summary>Đáp án</summary>
+
+**A.** File vẫn ở nguyên đường dẫn, chỉ đổi lớp lưu trữ.
+
+</details>
+
+**Câu 18.** EC2 ở AZ-b mount EFS bị timeout, máy ở AZ-a mount bình thường. Kiểm tra gì? (Chọn hai)
+
+- A. IAM password policy
+- B. AZ-b đã có mount target chưa
+- C. Loại volume gp3
+- D. Security group của mount target cho phép cổng 2049 từ máy ở AZ-b chưa
+- E. Hibernate đã bật chưa
+
+<details><summary>Đáp án</summary>
+
+**B và D.** Timeout là vấn đề đường mạng. EFS dùng NFS qua cổng 2049.
+
+</details>
+
+**Câu 19.** AMI ở `us-east-1` cần dùng để khởi động máy ở `ap-northeast-1`.
+
+- A. Dùng thẳng ID của AMI cũ
+- B. Gắn EBS của máy cũ sang Region mới
+- C. Copy AMI sang `ap-northeast-1`, dùng ID mới
+- D. Tạo cluster placement group hai Region
+
+<details><summary>Đáp án</summary>
+
+**C.** AMI thuộc một Region. Bản copy có ID khác.
+
+</details>
+
+**Câu 20.** Snapshot phải giữ 5 năm để kiểm toán, gần như không khôi phục, chờ 3 ngày cũng được. Rẻ nhất?
+
+- A. EBS Snapshot Archive
+- B. Fast Snapshot Restore
+- C. Giữ volume gp3 không gắn vào máy
+- D. Recycle Bin
+
+<details><summary>Đáp án</summary>
+
+**A.** Rẻ hơn tới 75%, khôi phục mất 24–72 giờ. Recycle Bin chỉ giữ tối đa một năm và dành cho snapshot đã xóa.
+
+</details>
+
+**Câu 21.** Phải giữ root volume sau khi terminate EC2 để điều tra sự cố.
+
+- A. Bật termination protection
+- B. Tắt Delete on Termination cho root volume
+- C. Dùng instance store làm root
+- D. Gắn thêm một EBS
+
+<details><summary>Đáp án</summary>
+
+**B.** Root volume mặc định bị xóa. Termination protection chỉ chặn lệnh terminate, không giữ ổ đĩa.
+
+</details>
+
+**Câu 22.** Muốn dùng HDD throughput cao làm ổ boot cho rẻ.
+
+- A. st1
+- B. sc1
+- C. Cả st1 và sc1 đều được, miễn là lớn hơn 125 GiB
+- D. Không được; boot phải dùng dòng gp hoặc io
+
+<details><summary>Đáp án</summary>
+
+**D.** Chỉ SSD làm được root volume.
+
+</details>
+
+**Câu 23.** Database cần 150.000 IOPS bền vững, độ trễ dưới 1 ms, trên **một** volume.
+
+- A. gp3
+- B. st1
+- C. io2 Block Express
+- D. EFS Elastic
+
+<details><summary>Đáp án</summary>
+
+**C.** io2 Block Express tới 256.000 IOPS. gp3 tối đa 80.000.
+
+</details>
+
+**Câu 24.** Chia sẻ snapshot đã mã hóa cho tài khoản khác. Snapshot dùng key mặc định `aws/ebs`.
+
+- A. Chia sẻ trực tiếp, vì key `aws/ebs` dùng được ở mọi tài khoản trong cùng Region
+- B. Copy snapshot, mã hóa lại bằng customer managed key, chia sẻ snapshot và quyền dùng key
+- C. Bật Fast Snapshot Restore
+- D. Đổi snapshot sang Archive
+
+<details><summary>Đáp án</summary>
+
+**B.** Không chia sẻ được snapshot mã hóa bằng key do AWS quản lý, vì không sửa được key policy.
+
+</details>
+
+**Câu 25.** Agent làm việc trên đĩa cục bộ của Fargate, mỗi phiên khoảng 40 phút. Task bị thay khi deploy và phiên mất trắng. Cách sửa phù hợp nhất?
+
+- A. Tăng ephemeral storage lên 200 GiB
+- B. Tăng RAM của task
+- C. Gắn một volume io2 Multi-Attach để task cũ và task mới cùng ghi vào một ổ đĩa
+- D. Đồng bộ workspace và trạng thái lên S3 sau mỗi bước, task mới tải về và chạy tiếp
+
+<details><summary>Đáp án</summary>
+
+**D.** Đĩa của Fargate mất cùng task, dung lượng lớn hơn không giúp gì.
 
 </details>
 
@@ -365,6 +634,8 @@ AMI chứa: Docker, driver GPU nếu cần, agent giám sát, image đã kéo s�
 - [ ] Cách chuyển EBS sang AZ khác, sang Region khác, và cách mã hóa volume cũ
 - [ ] Vì sao Multi-Attach không thay được EFS
 - [ ] Vì sao Docker named volume trên root EBS có thể làm mất database
+- [ ] Vì sao phải dọn `/tmp` giữa các job Lambda
+- [ ] Ước lượng RAM cho một index vector và biết khi nào IOPS không phải là vấn đề
 
 ## Nguồn
 
@@ -373,6 +644,9 @@ AMI chứa: Docker, driver GPU nếu cần, agent giám sát, image đã kéo s�
 - [Khởi tạo volume](https://docs.aws.amazon.com/ebs/latest/userguide/initalize-volume.html) và [Fast Snapshot Restore](https://docs.aws.amazon.com/ebs/latest/userguide/ebs-fast-snapshot-restore.html)
 - [Mã hóa EBS](https://docs.aws.amazon.com/ebs/latest/userguide/ebs-encryption.html)
 - [Vòng đời dữ liệu instance store](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instance-store-lifetime.html)
+- [Môi trường chạy của Lambda](https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtime-environment.html) và [đĩa tạm của Fargate](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/fargate-task-storage.html)
+- [k-NN trên OpenSearch Service](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/knn.html) và [ước lượng bộ nhớ HNSW](https://docs.opensearch.org/latest/mappings/supported-field-types/knn-methods-engines/)
+- [Các lớp lưu trữ S3](https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-class-intro.html)
 - [Hiệu năng EFS](https://docs.aws.amazon.com/efs/latest/ug/performance.html)
 
-Trước: [05 · EC2 Associate](../05-ec2-associate/report.md) · Tiếp theo: [07 · High Availability and Scalability](../07-high-availability-and-scalability/README.md)
+Trước: [05 · EC2 Associate](../05-ec2-associate/report.md) · Tiếp theo: [07 · High Availability and Scalability](../07-high-availability-and-scalability/report.md)

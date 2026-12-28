@@ -2,7 +2,7 @@
 
 [Mục lục](../../README.md) · [Ghi chú](README.md) · [Slide](slides.pdf) · [Lab](labs/) · [Sổ câu sai](../../review.md)
 
-Số trang (tr.) tính theo PDF của chương. Phần **Ngoài slide** lấy từ tài liệu AWS, kiểm tra ngày 25/12/2026. Câu hỏi luyện tập do Claude soạn theo phong cách SAA-C03, không phải đề thi thật.
+Số trang (tr.) tính theo PDF của chương. Phần **Ngoài slide** lấy từ tài liệu AWS, kiểm tra ngày 25–28/12/2026. Câu hỏi luyện tập do Claude soạn theo phong cách SAA-C03, không phải đề thi thật.
 
 ## 1. Tóm tắt trong một phút
 
@@ -26,6 +26,7 @@ Section này nói về bốn thứ gắn với một EC2 đang chạy:
 | Stop rồi start | **Giữ nguyên** | **Đổi** | Giữ nguyên |
 | Reboot | Giữ nguyên | Giữ nguyên | Giữ nguyên |
 
+- Ngoại lệ: máy có **ENI phụ** thì sau khi stop rồi start sẽ **không** được cấp public IP mới.
 - Dải private: `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`. Hai công ty có thể trùng dải (tr. 3), và đó là vấn đề khi nối hai mạng với nhau.
 - Máy chỉ có private IP ra Internet qua NAT.
 - Elastic IP gắn vào một máy tại một thời điểm và chuyển nhanh sang máy khác để che lỗi.
@@ -40,6 +41,27 @@ Section này nói về bốn thứ gắn với một EC2 đang chạy:
 | **Partition** | Theo nhóm rack, tối đa **7 partition mỗi AZ** | Hàng trăm máy, biết mình ở partition nào | Lỗi một partition ảnh hưởng nhiều máy | Kafka, Cassandra, HDFS |
 | **Precision time** | Phần cứng có nguồn giờ chính xác cao | Đồng bộ đồng hồ cỡ micro giây | Chỉ một số họ máy | Giao dịch tài chính, sắp thứ tự sự kiện |
 
+```mermaid
+flowchart TB
+  subgraph C["Cluster: một AZ, sát nhau"]
+    c1["Máy 1"] <--> c2["Máy 2"] <--> c3["Máy 3"]
+  end
+  subgraph S["Spread: mỗi máy một phần cứng"]
+    s1["Rack 1<br/>Máy 1"]
+    s2["Rack 2<br/>Máy 2"]
+    s3["Rack 3<br/>Máy 3"]
+  end
+  subgraph P["Partition: mỗi nhóm một cụm rack"]
+    p1["Partition 1<br/>Máy 1–40"]
+    p2["Partition 2<br/>Máy 41–80"]
+    p3["Partition 3<br/>Máy 81–120"]
+  end
+  c3 ~~~ s1 & s2 & s3
+  s1 ~~~ p1
+  s2 ~~~ p2
+  s3 ~~~ p3
+```
+
 Mẹo nhớ: **Cluster = nhanh. Spread = ít máy, an toàn. Partition = nhiều máy, tự nhân bản dữ liệu.**
 
 Spread và Partition trải được nhiều AZ. Cluster thì không.
@@ -53,7 +75,7 @@ ENI là card mạng ảo trong VPC, mang theo:
 - Security group
 - MAC address
 
-ENI phụ tháo được khỏi máy A và gắn sang máy B, mọi thuộc tính trên đi theo. ENI **khóa trong một AZ**, nên không dùng để failover sang AZ khác. **Ngoài slide:** không tháo được ENI chính của máy.
+ENI phụ tháo được khỏi máy A và gắn sang máy B. Private IP, Elastic IP, IPv6, security group và MAC đi theo; public IP **tự cấp** thì không. ENI **khóa trong một AZ**, nên không dùng để failover sang AZ khác. Mỗi private IPv4 gắn được một Elastic IP. **Ngoài slide:** không tháo được ENI chính của máy.
 
 ### 2.4 Stop, terminate, hibernate, reboot (tr. 14–16)
 
@@ -66,7 +88,7 @@ ENI phụ tháo được khỏi máy A và gắn sang máy B, mọi thuộc tín
 | User data chạy lại | Không | Không | Không | — |
 | Tiền máy khi dừng | — | Không | Không | Không |
 
-Khi stop hoặc hibernate, bạn vẫn trả tiền EBS và Elastic IP.
+Khi stop hoặc hibernate, bạn vẫn trả tiền EBS và Elastic IP. Hibernate dùng được với On-Demand, Reserved và Spot (tr. 16).
 
 Điều kiện hibernate:
 
@@ -95,7 +117,7 @@ curl -s -H "X-aws-ec2-metadata-token: $TOKEN" \
 |---|---|---|
 | 5 Elastic IP mỗi tài khoản | 5 mỗi **Region**, xin tăng được | Nhớ số 5 |
 | Không nói về phí IP | AWS tính phí **mọi** public IPv4, kể cả Elastic IP đang dùng | Giảm chi phí → giảm public IP, dùng private subnet |
-| Cluster: 10 Gbps giữa các máy | 10 Gbps là giới hạn cho **một luồng**. Tổng băng thông tùy loại máy | Vẫn chọn Cluster khi cần độ trễ thấp |
+| Cluster: 10 Gbps giữa các máy (khi bật Enhanced Networking) | 10 Gbps là giới hạn cho **một luồng**. Tổng băng thông tùy loại máy | Vẫn chọn Cluster khi cần độ trễ thấp |
 | Hibernate hỗ trợ C3, C4, C5... | Hỗ trợ rất nhiều họ mới (M7, C8, R9...). Danh sách không có họ GPU G và P | Nhớ điều kiện, không cần nhớ họ máy |
 | Không SSH được bằng private IP | Đúng khi đi từ Internet; được nếu có VPN hoặc Endpoint | Máy trong private subnet → Session Manager hoặc Endpoint |
 
@@ -109,7 +131,7 @@ Agent API trỏ tới OpenSearch bằng public IP. Cuối tuần tắt máy dev 
 - Người dùng truy cập: load balancer kèm tên miền.
 - Traffic nội bộ đi qua public IP vừa tốn phí vừa buộc bạn mở security group rộng hơn.
 
-**Khi nào Elastic IP hợp lý?** Đối tác hoặc provider LLM yêu cầu allowlist IP nguồn. Khi đó đặt Elastic IP ở **NAT Gateway**, để mọi worker trong private subnet ra ngoài bằng một IP cố định, thay vì gắn cho từng worker.
+**Khi nào Elastic IP hợp lý?** Đối tác hoặc provider LLM yêu cầu allowlist IP nguồn. Khi đó đặt Elastic IP ở **NAT Gateway**, để mọi worker trong private subnet ra ngoài bằng một IP cố định, thay vì gắn cho từng worker. Có nhiều NAT Gateway (mỗi AZ một cái) thì đối tác phải cho phép tất cả IP của chúng.
 
 ### 4.2 Placement group theo workload
 
@@ -138,7 +160,7 @@ Hibernate hợp với: máy dev có index hoặc dữ liệu lớn trong RAM; sa
 
 Worker chạy trong Docker trên EC2, role đã gắn, chạy trực tiếp trên host thì được nhưng trong container báo không tìm thấy credential.
 
-Nguyên nhân thường gặp: hop limit của IMDSv2 đang là **1**, và mạng bridge của Docker thêm một chặng. Giá trị mặc định tùy AMI: thường là 1, nhưng AMI đặt `imds-support` là `v2.0` thì mặc định là 2. Kiểm tra giá trị thật trên máy trước khi sửa.
+Nguyên nhân thường gặp: hop limit của IMDSv2 đang là **1**, và mạng bridge của Docker thêm một chặng. Giá trị mặc định tùy AMI: **Amazon Linux 2023 là 2**, còn AMI không đặt `imds-support: v2.0` là 1. Launch template hoặc cấu hình của tài khoản có thể ghi đè. Kiểm tra giá trị thật trên máy trước khi sửa.
 
 ```bash
 aws ec2 modify-instance-metadata-options \
@@ -153,6 +175,50 @@ aws ec2 modify-instance-metadata-options \
 
 License hoặc allowlist gắn với một IP hoặc MAC, và service chỉ chạy một bản. Đặt IP đó trên ENI phụ; khi máy chính hỏng, gắn ENI sang máy dự phòng **cùng AZ**. Với API không trạng thái, load balancer đơn giản và tốt hơn.
 
+### 4.6 Mỗi Fargate task là một ENI
+
+Kiến thức về ENI ở 2.3 áp dụng thẳng cho container. Mỗi task Fargate nhận một ENI, tức là **một private IP của subnet** và security group riêng. Hệ quả:
+
+- **Subnet có thể hết IP.** AWS giữ lại 5 IP mỗi subnet, nên subnet `/28` chỉ dùng được 11.
+- Khi deploy, task cũ và mới chạy **cùng lúc**. Service 6 task có thể cần 12 IP trong vài phút. Cộng thêm ALB, Lambda trong VPC và VPC endpoint.
+- Task mới có IP mới. Đừng lưu IP của task; dùng load balancer hoặc service discovery.
+
+Fargate không có placement group hay hibernate. Muốn khởi động nhanh thì giảm kích thước image và giữ sẵn số task tối thiểu.
+
+### 4.7 Task chết ngay khi khởi động vì không có đường ra
+
+Triệu chứng: task dừng trước khi code chạy, lý do `ResourceInitializationError`, không kéo được secret hoặc image. Log ứng dụng trống vì ứng dụng chưa từng chạy.
+
+Nguyên nhân thường gặp: task nằm trong private subnet nhưng không có đường tới ECR, Secrets Manager hoặc SSM.
+
+| Cách sửa | Ưu | Nhược |
+|---|---|---|
+| Public subnet + gán public IP | Nhanh, tiện cho lần chạy thử | Task có IP công khai; vẫn phải siết security group |
+| Private subnet + NAT Gateway | Ra được mọi nơi, kể cả API của LLM | Tính phí theo giờ và theo dữ liệu |
+| Private subnet + VPC endpoint | Traffic tới AWS không qua Internet | Mỗi service một endpoint; **không** tới được LLM bên ngoài |
+
+Gọi LLM bên ngoài AWS thì bắt buộc phải có đường ra Internet. Mẫu phổ biến: NAT cho provider bên ngoài, cộng **S3 Gateway Endpoint** để dữ liệu S3 không đi qua NAT. Chi tiết ở [section 26](../26-amazon-vpc/README.md).
+
+### 4.8 Allowlist IP theo cả hai chiều
+
+**Chiều vào.** API Gateway của bạn chỉ nhận request từ danh sách IP. Phía gọi phải có IP cố định, nên đặt họ sau NAT Gateway có Elastic IP. Allowlist IP là lớp phụ và không thay cho xác thực.
+
+**Chiều ra.** Lambda gọi server GPU on-premises, và server chỉ mở cho một IP. Lambda mặc định **không có IP nguồn cố định**. Cách làm:
+
+```mermaid
+flowchart LR
+  l["Lambda<br/>private subnet"] --> nat["NAT Gateway<br/>Elastic IP"]
+  nat --> igw["Internet Gateway"]
+  igw --> fw["Firewall on-premises<br/>chỉ cho phép IP này"]
+  fw --> gpu["Server GPU"]
+```
+
+Để chịu được việc mất một AZ, thường có mỗi AZ một NAT Gateway. Khi đó đối tác phải cho phép **tất cả** Elastic IP của chúng.
+
+Bẫy hay thi: đặt Lambda vào **public subnet không làm nó ra được Internet**, vì Lambda không được gán public IP. Phải là private subnet kèm NAT.
+
+Nếu nhiều hệ thống cần kết nối riêng tư lâu dài, xét VPN hoặc Direct Connect thay cho mở cổng ra Internet.
+
 ## 5. Dấu hiệu nhận biết trong đề
 
 | Đề nhắc tới | Nghĩ ngay đến |
@@ -165,6 +231,9 @@ License hoặc allowlist gắn với một IP hoặc MAC, và service chỉ ch�
 | Khởi tạo lâu, cần giữ trạng thái RAM | Hibernate |
 | IP cố định để đối tác allowlist | Elastic IP (thường ở NAT Gateway) |
 | Lấy thông tin máy từ bên trong máy | Instance metadata |
+| Lambda trong VPC cần ra Internet | Private subnet + NAT Gateway |
+| Lambda hoặc Fargate cần IP nguồn cố định | NAT Gateway có Elastic IP |
+| Fargate không khởi động được vì hết IP | Subnet quá nhỏ; mỗi task một ENI |
 
 ## 6. Câu hỏi luyện tập
 
@@ -223,7 +292,7 @@ License hoặc allowlist gắn với một IP hoặc MAC, và service chỉ ch�
 **Câu 5.** Muốn bật hibernate cho một EC2 đang chạy, root EBS chưa mã hóa. Cách đúng?
 
 - A. Bật tùy chọn hibernate khi máy đang chạy
-- B. Stop máy rồi bật
+- B. Stop máy, bật hibernate trong phần sửa cấu hình, rồi start lại
 - C. Tạo máy mới có root volume mã hóa và bật hibernate lúc tạo
 - D. Gắn thêm một EBS đã mã hóa
 
@@ -285,6 +354,178 @@ License hoặc allowlist gắn với một IP hoặc MAC, và service chỉ ch�
 
 </details>
 
+**Câu 10.** Lambda gắn vào public subnet để gọi API bên ngoài nhưng luôn timeout. Sửa thế nào?
+
+- A. Gắn Elastic IP cho Lambda
+- B. Chuyển sang private subnet có route tới NAT Gateway
+- C. Mở inbound 443 trên security group của Lambda cho API đó
+- D. Tăng timeout của Lambda
+
+<details><summary>Đáp án</summary>
+
+**B.** ENI của Lambda không có public IP nên không đi qua Internet Gateway được. Nếu Lambda không cần tài nguyên trong VPC, cách đơn giản hơn là không gắn VPC.
+
+</details>
+
+**Câu 11.** ECS service 8 task Fargate trong một subnet `/28`. Deploy kiểu chạy song song bản cũ và mới bị kẹt, task mới không khởi động. Vì sao?
+
+- A. Fargate giới hạn 8 task mỗi service
+- B. Security group có quá nhiều rule
+- C. Subnet chỉ có 11 IP dùng được, trong khi cần 16
+- D. Cần bật placement group kiểu Spread
+
+<details><summary>Đáp án</summary>
+
+**C.** Mỗi task cần một IP. Dùng subnet lớn hơn và trải nhiều AZ.
+
+</details>
+
+**Câu 12.** Fargate task trong private subnet dừng với `ResourceInitializationError` khi lấy secret. Quy định cấm traffic đi qua Internet. Task chỉ dùng dịch vụ AWS.
+
+- A. Gán public IP cho task
+- B. Thêm NAT Gateway
+- C. Ghi secret thẳng vào image để task không phải gọi Secrets Manager
+- D. Tạo VPC endpoint cho Secrets Manager, ECR và các dịch vụ liên quan
+
+<details><summary>Đáp án</summary>
+
+**D.** NAT Gateway cũng sửa được lỗi, nhưng tạo đường ra Internet cho task, trái với quy định. C làm lộ secret cho mọi người đọc được image.
+
+</details>
+
+### Luyện thêm
+
+**Câu 13.** Website chạy trên một EC2 với Elastic IP. Công ty muốn tăng lên nhiều máy, thay máy bất kỳ lúc nào mà người dùng không bị ảnh hưởng.
+
+- A. Gắn cùng một Elastic IP cho mọi máy
+- B. Load balancer phía trước, tên miền trỏ vào load balancer
+- C. Mỗi máy một Elastic IP, người dùng tự chọn
+- D. Ghi private IP vào DNS công khai
+
+<details><summary>Đáp án</summary>
+
+**B.** Elastic IP chỉ gắn vào một máy tại một thời điểm. Đây là lời khuyên trong slide: ưu tiên load balancer và DNS.
+
+</details>
+
+**Câu 14.** Cassandra cần đặt trong partition placement group trên 3 AZ. Tối đa bao nhiêu partition?
+
+- A. 3
+- B. 7
+- C. 21
+- D. 100
+
+<details><summary>Đáp án</summary>
+
+**C.** Tối đa 7 partition mỗi AZ, nhân với 3 AZ.
+
+</details>
+
+**Câu 15.** Máy chính ở `ap-northeast-1a` hỏng. Có thể gắn ENI phụ của nó sang máy dự phòng ở `ap-northeast-1c` không?
+
+- A. Có, trong cùng Region là được
+- B. Có, nếu cùng security group
+- C. Có, nếu bật Multi-Attach
+- D. Không, ENI thuộc một AZ
+
+<details><summary>Đáp án</summary>
+
+**D.** Failover khác AZ thì dùng load balancer hoặc đổi DNS.
+
+</details>
+
+**Câu 16.** Điều kiện nào bắt buộc để hibernate? (Chọn hai)
+
+- A. Root volume là EBS được mã hóa
+- B. Máy bare metal
+- C. Bật hibernate lúc tạo máy
+- D. Có Elastic IP
+- E. Dùng instance store làm root
+
+<details><summary>Đáp án</summary>
+
+**A và C.** RAM được ghi vào root EBS nên phải mã hóa và đủ chỗ. Bare metal không hỗ trợ.
+
+</details>
+
+**Câu 17.** Ứng dụng chạy trực tiếp trên EC2 lấy được credential của role, nhưng khi chạy trong Docker (mạng bridge) thì không. Máy bắt buộc IMDSv2, hop limit là 1.
+
+- A. Tăng hop limit lên 2, sau khi cân nhắc container không tin cậy trên cùng máy
+- B. Ghi access key của một IAM user vào image để container khỏi cần metadata
+- C. Mở inbound 80 trên security group
+- D. Tạo role riêng cho Docker daemon
+
+<details><summary>Đáp án</summary>
+
+**A.** Mạng bridge thêm một chặng nên gói trả lời không tới được container.
+
+</details>
+
+**Câu 18.** Hóa đơn có khoản lớn cho địa chỉ IPv4 công khai. 40 worker đều có public IP nhưng chỉ gọi ra ngoài.
+
+- A. Đổi toàn bộ public IP thành Elastic IP để chỉ trả tiền khi máy chạy
+- B. Tắt security group
+- C. Chuyển worker vào private subnet, ra ngoài qua NAT Gateway và VPC endpoint
+- D. Gộp worker vào cluster placement group
+
+<details><summary>Đáp án</summary>
+
+**C.** Elastic IP cũng tính phí. Nhớ so sánh với phí của NAT Gateway và dùng gateway endpoint cho S3.
+
+</details>
+
+**Câu 19.** Thêm một máy vào cluster placement group đang chạy thì gặp lỗi thiếu capacity. Cách khắc phục hợp lý?
+
+- A. Chuyển group sang nhiều AZ
+- B. Stop rồi start tất cả máy trong group
+- C. Gắn thêm ENI
+- D. Bật hibernate
+
+<details><summary>Đáp án</summary>
+
+**B.** Các máy có thể được đặt lại sang phần cứng đủ chỗ. Tốt nhất là khởi động tất cả trong một yêu cầu ngay từ đầu.
+
+</details>
+
+**Câu 20.** Ba node quản lý trạng thái quan trọng, yêu cầu không bao giờ nằm chung một phần cứng vật lý.
+
+- A. Cluster placement group
+- B. Spread placement group
+- C. Dedicated Host duy nhất
+- D. Cùng một subnet
+
+<details><summary>Đáp án</summary>
+
+**B.** Mỗi máy một phần cứng riêng. C đặt cả ba lên cùng một máy chủ.
+
+</details>
+
+**Câu 21.** Lambda gắn VPC để đọc RDS. Hàm cũng cần đọc S3, và quy định cấm đi ra Internet. Chi phí thấp nhất?
+
+- A. NAT Gateway
+- B. Gán public IP cho Lambda
+- C. Chuyển RDS ra public subnet
+- D. S3 gateway endpoint
+
+<details><summary>Đáp án</summary>
+
+**D.** Gateway endpoint cho S3 không tính phí thêm. A tạo đường ra Internet và tốn phí.
+
+</details>
+
+**Câu 22.** Máy chạy sandbox cho agent dùng Amazon Linux 2023 và có gắn role. Làm gì để code trong container sandbox không lấy được credential? Chọn cách tốt nhất.
+
+- A. Giữ nguyên máy, tin rằng hop limit mặc định đã chặn request từ container
+- B. Yêu cầu model không gọi `169.254.169.254`
+- C. Chạy sandbox trên máy riêng không gắn role, và chặn địa chỉ metadata
+- D. Thêm rule deny vào security group
+
+<details><summary>Đáp án</summary>
+
+**C.** AL2023 mặc định hop limit là 2, nên container đọc được metadata. Security group không có deny và không lọc địa chỉ này.
+
+</details>
+
 ## 7. Đạt section này khi bạn giải thích được
 
 - [ ] IP nào đổi khi reboot, stop và thay máy
@@ -292,6 +533,8 @@ License hoặc allowlist gắn với một IP hoặc MAC, và service chỉ ch�
 - [ ] Vì sao ENI không dùng để failover sang AZ khác
 - [ ] Bốn điều kiện chính của hibernate, và vì sao nó không giữ được model trên GPU
 - [ ] Vì sao container trên EC2 có thể không lấy được credential, và rủi ro khi tăng hop limit
+- [ ] Vì sao deploy có thể làm hết IP trong subnet
+- [ ] Cách cho Lambda hoặc Fargate một IP nguồn cố định
 
 ## Nguồn
 
@@ -301,5 +544,8 @@ License hoặc allowlist gắn với một IP hoặc MAC, và service chỉ ch�
 - [Elastic network interface](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/using-eni.html)
 - [Vòng đời EC2](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-lifecycle.html)
 - [Cấu hình IMDS](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-instance-metadata-options.html) và [giá trị mặc định cho máy mới](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-IMDS-new-instances.html)
+- [Mạng của Fargate task](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/fargate-task-networking.html) và [lỗi ResourceInitializationError](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/resource-initialization-error.html)
+- [Lambda ra Internet từ VPC](https://docs.aws.amazon.com/lambda/latest/dg/configuration-vpc-internet.html)
+- [Kích thước subnet](https://docs.aws.amazon.com/vpc/latest/userguide/subnet-sizing.html)
 
 Trước: [04 · EC2 Basics](../04-ec2-basics/report.md) · Tiếp theo: [06 · EC2 Instance Storage](../06-ec2-instance-storage/report.md)
