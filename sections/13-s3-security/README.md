@@ -1,6 +1,6 @@
 # 13 · S3 Security
 
-[Mục lục](../../README.md) · [Slide 314–339](slides.pdf) · [Lab](labs/)
+[Mục lục](../../README.md) · [Report chi tiết](report.md) · [Slide 314–339](slides.pdf) · [Lab](labs/)
 
 ## Ý chính
 

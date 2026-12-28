@@ -50,7 +50,7 @@ Quy tắc chọn nhanh cho đề thi: **code chạy trên AWS cần gọi AWS �
 ```
 
 - `Version` là phiên bản **ngôn ngữ policy**, không phải ngày bạn viết. Giữ nguyên `2012-10-17`.
-- Mỗi statement cần `Effect`, `Action`, `Resource`. `Sid` và `Condition` là tùy chọn.
+- Policy gắn vào danh tính cần `Effect`, `Action`, `Resource` (hoặc `NotAction`, `NotResource`). `Sid` và `Condition` là tùy chọn. Trust policy của role không có `Resource`, vì tài nguyên chính là role đó.
 - `Principal` chỉ xuất hiện trong **resource-based policy** (như bucket policy) và **trust policy** của role. Policy gắn vào user hoặc role không có `Principal`, vì danh tính được gắn chính là principal. Slide liệt kê `Principal` chung với các trường khác nên dễ nhầm.
 
 Bẫy ARN của S3:
@@ -62,16 +62,19 @@ Bẫy ARN của S3:
 
 ### 2.3 AWS quyết định cho phép hay từ chối (Ngoài slide, rất hay thi)
 
-```text
-Có explicit Deny?  ── có ──> TỪ CHỐI
-      │ không
-Có Allow hợp lệ?   ── có ──> CHO PHÉP
-      │ không
-      └────────────────────> TỪ CHỐI (implicit deny)
+```mermaid
+flowchart TD
+  start["Request tới AWS"] --> deny{"Có explicit Deny<br/>ở bất kỳ policy nào?"}
+  deny -->|"Có"| no["TỪ CHỐI"]
+  deny -->|"Không"| cap{"SCP, boundary, session policy<br/>có chặn không?"}
+  cap -->|"Có"| no
+  cap -->|"Không"| allow{"Có Allow hợp lệ?"}
+  allow -->|"Không"| no2["TỪ CHỐI<br/>implicit deny"]
+  allow -->|"Có"| yes["CHO PHÉP"]
 ```
 
 - Explicit deny luôn thắng mọi allow.
-- **Cùng tài khoản:** identity policy và resource policy lấy phần **hợp**. Một bên allow thường là đủ.
+- **Cùng tài khoản:** identity policy và resource policy lấy phần **hợp**. Một bên allow thường là đủ. Ngoại lệ: **trust policy của role** và **KMS key policy** phải tự cho phép, identity policy một mình không đủ.
 - **Khác tài khoản:** cả hai phía đều phải allow.
 - Permissions boundary, SCP và session policy chỉ **giới hạn trần**, không tự cấp quyền. Kết quả là phần **giao**. Phần này học kỹ ở [section 24](../24-advanced-identity/README.md).
 
@@ -98,6 +101,21 @@ Có Allow hợp lệ?   ── có ──> CHO PHÉP
 - EC2 nhận role qua **instance profile**. Console tự tạo; CLI và Terraform phải khai báo.
 - Người gắn role vào EC2 hoặc Lambda cần quyền `iam:PassRole`. Quyền này ngăn một developer gắn role admin vào máy của mình để leo thang đặc quyền.
 - STS cấp credential tạm thời cho role. SDK tự làm mới, bạn không cần viết code.
+
+```mermaid
+sequenceDiagram
+  participant App as Ứng dụng trên EC2
+  participant IMDS as Instance metadata
+  participant STS as AWS STS
+  participant S3 as Amazon S3
+  Note over IMDS,STS: Trust policy cho phép EC2 mượn role
+  STS-->>IMDS: Credential tạm thời, tự xoay
+  App->>IMDS: SDK hỏi credential
+  IMDS-->>App: Access key, secret, session token
+  App->>S3: Request ký bằng credential tạm
+  Note over S3: Kiểm tra permissions policy của role
+  S3-->>App: Kết quả hoặc AccessDenied
+```
 
 ### 2.5 Bảo vệ đăng nhập (tr. 6–9)
 
@@ -221,6 +239,15 @@ def tenant_credentials(sts, role_arn: str, bucket: str, tenant_id: str) -> dict:
     return response["Credentials"]
 ```
 
+```mermaid
+flowchart LR
+  job["Job của tenant A"] --> w["Worker<br/>role đọc cả bucket"]
+  w -->|"AssumeRole +<br/>session policy A"| sts["STS"]
+  sts --> cred["Credential chỉ<br/>đọc được A/*"]
+  cred -->|"được phép"| a["s3 A/*"]
+  cred -.->|"bị từ chối"| b["s3 B/*"]
+```
+
 - `tenant_id` phải lấy từ phiên đăng nhập đã xác thực và kiểm tra theo định dạng cố định. Không lấy từ output của model, vì ký tự `*` sẽ mở rộng quyền.
 - Nếu worker đang chạy bằng một role rồi assume role khác (role chaining), phiên tối đa 1 giờ. Job dài hơn cần lấy credential mới giữa chừng.
 
@@ -309,7 +336,7 @@ Tự trả lời và nói lý do loại các đáp án còn lại trước khi m
 - A. Phải thêm ARN `arn:aws:s3:::example-bucket` cho `s3:ListBucket`
 - B. `s3:ListBucket` chỉ dùng được với root
 - C. Phải đổi `Version` sang ngày hôm nay
-- D. Phải thêm `Principal` vào policy
+- D. Phải thêm `Principal` là chính role đó vào policy đang gắn trên role
 
 <details><summary>Đáp án</summary>
 
@@ -346,7 +373,7 @@ Tự trả lời và nói lý do loại các đáp án còn lại trước khi m
 **Câu 7.** Worker trên EC2 đã gắn role mới nhưng `get-caller-identity` vẫn trả về một IAM user cũ. Nên kiểm tra gì trước?
 
 - A. Biến môi trường và file credential còn chứa access key
-- B. Security group của EC2
+- B. Security group của EC2 có cho phép outbound tới STS hay không
 - C. Password policy của tài khoản
 - D. Role chưa bật MFA
 
@@ -393,6 +420,204 @@ Tự trả lời và nói lý do loại các đáp án còn lại trước khi m
 <details><summary>Đáp án</summary>
 
 **B và E.** Mọi thứ bắt đầu từ implicit deny.
+
+</details>
+
+### Luyện thêm
+
+**Câu 11.** Công ty muốn loại MFA chống được trang đăng nhập giả mạo (phishing). Chọn gì?
+
+- A. Mã gửi qua email
+- B. Ứng dụng tạo mã trên điện thoại
+- C. Đổi mật khẩu mỗi 30 ngày
+- D. Passkey hoặc security key FIDO2
+
+<details><summary>Đáp án</summary>
+
+**D.** Khóa FIDO2 gắn với đúng tên miền, nên trang giả không dùng được. Mã 6 số vẫn có thể bị người dùng nhập vào trang giả.
+
+</details>
+
+**Câu 12.** Policy có `Allow ec2:*` và `Deny ec2:TerminateInstances` khi `aws:MultiFactorAuthPresent` không phải `true`. User đăng nhập không có MFA thì sao?
+
+- A. Không làm được gì với EC2
+- B. Làm được mọi việc với EC2, trừ terminate
+- C. Terminate được, vì `ec2:*` rộng hơn
+- D. Chỉ xem được, không tạo được
+
+<details><summary>Đáp án</summary>
+
+**B.** Deny chỉ áp dụng cho đúng một action khi thiếu MFA. Đây là mẫu bảo vệ thao tác nguy hiểm.
+
+</details>
+
+**Câu 13.** Một role có quyền trên 20 dịch vụ. Cần biết dịch vụ nào thực sự được dùng để thu hẹp quyền.
+
+- A. Credentials Report
+- B. Password policy
+- C. Access Advisor (last accessed)
+- D. AWS Budgets
+
+<details><summary>Đáp án</summary>
+
+**C.** Access Advisor cho biết lần truy cập cuối của từng dịch vụ. Credentials Report chỉ nói về mật khẩu, key và MFA.
+
+</details>
+
+**Câu 14.** Công ty có 500 nhân viên trong Active Directory, cần vào 12 tài khoản AWS bằng tài khoản công ty sẵn có.
+
+- A. IAM Identity Center kết nối với Active Directory
+- B. Tạo 500 IAM user trong mỗi tài khoản
+- C. Dùng chung một IAM user cho mỗi phòng ban
+- D. Gửi access key của root qua kênh mã hóa
+
+<details><summary>Đáp án</summary>
+
+**A.** Đăng nhập một lần, credential tạm thời, quản lý tập trung. B tạo 6.000 user phải bảo trì.
+
+</details>
+
+**Câu 15.** Vừa tạo tài khoản AWS mới. Hai việc nên làm với root user? (Chọn hai)
+
+- A. Tạo access key cho root để dùng CLI
+- B. Dùng root cho công việc hằng ngày
+- C. Bật MFA cho root
+- D. Chia sẻ mật khẩu root cho cả đội
+- E. Tạo danh tính quản trị riêng và ngừng dùng root hằng ngày
+
+<details><summary>Đáp án</summary>
+
+**C và E.** Root chỉ dành cho vài tác vụ bắt buộc. Không tạo access key cho root.
+
+</details>
+
+**Câu 16.** Lambda cần ghi vào bảng DynamoDB. Cấp quyền ở đâu?
+
+- A. Access key trong biến môi trường của Lambda
+- B. Execution role của Lambda
+- C. Security group của Lambda
+- D. Group chứa developer viết hàm
+
+<details><summary>Đáp án</summary>
+
+**B.** Lambda mượn execution role khi chạy. Security group không cấp quyền gọi API của AWS.
+
+</details>
+
+**Câu 17.** 200 developer cần cùng một bộ quyền, danh sách người thay đổi liên tục. Ít vận hành nhất với IAM?
+
+- A. Gắn inline policy cho từng user
+- B. Tạo cho mỗi người một policy riêng rồi gắn trực tiếp
+- C. Dùng chung một user
+- D. Gắn policy vào group, thêm hoặc bớt user khỏi group
+
+<details><summary>Đáp án</summary>
+
+**D.** Quyền theo vai trò nằm ở một chỗ. C làm mất khả năng truy vết ai đã làm gì.
+
+</details>
+
+**Câu 18.** Role có đủ quyền S3 nhưng EC2 không mượn được. Trust policy đang ghi `lambda.amazonaws.com`. Sửa gì?
+
+- A. Đổi `Principal` thành `ec2.amazonaws.com`
+- B. Thêm `s3:*` vào permissions policy
+- C. Mở cổng 443 cho EC2
+- D. Tạo access key cho role
+
+<details><summary>Đáp án</summary>
+
+**A.** Trust policy quyết định ai được mượn role. Permissions policy đã đúng. Role không có access key dài hạn.
+
+</details>
+
+**Câu 19.** Access key của một IAM user bị đẩy lên repo công khai. Làm gì **đầu tiên**?
+
+- A. Xóa commit khỏi lịch sử Git rồi chuyển repo sang riêng tư
+- B. Vô hiệu hóa key, rồi thay key và xem CloudTrail
+- C. Đổi mật khẩu console của user
+- D. Tạo thêm user mới
+
+<details><summary>Đáp án</summary>
+
+**B.** Key đã lộ thì coi như đã bị sao chép; xóa commit không thu hồi được nó. Đổi mật khẩu không ảnh hưởng access key.
+
+</details>
+
+**Câu 20.** Developer được tự tạo role cho ứng dụng, nhưng role đó không bao giờ được vượt quá một mức quyền định sẵn.
+
+- A. Password policy
+- B. Group riêng cho developer
+- C. Xem Credentials Report hằng tuần để tìm role vượt quyền
+- D. Permissions boundary bắt buộc trên role do developer tạo
+
+<details><summary>Đáp án</summary>
+
+**D.** Boundary đặt trần quyền: quyền thực tế là phần giao. C chỉ phát hiện, không ngăn.
+
+</details>
+
+**Câu 21.** 30 role cần cùng một policy, và khi sửa thì cả 30 phải đổi theo, có lịch sử phiên bản.
+
+- A. Inline policy trong từng role
+- B. AWS managed policy `AdministratorAccess`
+- C. Customer managed policy gắn vào 30 role
+- D. Bucket policy
+
+<details><summary>Đáp án</summary>
+
+**C.** Sửa một lần áp dụng cho tất cả và quay lại phiên bản cũ được. Inline phải sửa 30 nơi.
+
+</details>
+
+**Câu 22.** Công ty giám sát bên thứ ba cần mượn role trong tài khoản của bạn. Họ phục vụ nhiều khách hàng. Ngăn họ bị lợi dụng để truy cập nhầm tài khoản bằng cách nào?
+
+- A. Yêu cầu `ExternalId` trong trust policy
+- B. Gửi họ access key
+- C. Cho phép `Principal` là `*`
+- D. Tạo IAM user cho từng nhân viên của họ
+
+<details><summary>Đáp án</summary>
+
+**A.** External ID chống bài toán confused deputy. C cho bất kỳ ai mượn role.
+
+</details>
+
+**Câu 23.** Cần phát hiện bucket S3 và role nào đang được chia sẻ ra ngoài tài khoản.
+
+- A. Access Advisor
+- B. Credentials Report
+- C. IAM policy simulator
+- D. IAM Access Analyzer
+
+<details><summary>Đáp án</summary>
+
+**D.** Access Analyzer phân tích resource policy để tìm truy cập từ bên ngoài.
+
+</details>
+
+**Câu 24.** Agent có tool chạy code Python do LLM sinh ra. Agent cần đọc một bảng DynamoDB. Thiết kế quyền nào tốt nhất?
+
+- A. Chạy code trong container của agent, dùng chung role
+- B. Sandbox không có role; agent đọc bảng qua một tool riêng có role hẹp
+- C. Ghi trong system prompt là không được đọc bảng khác
+- D. Cho sandbox role `AdministratorAccess` để tránh lỗi
+
+<details><summary>Đáp án</summary>
+
+**B.** Code không tin cậy không chạm được credential. Với A, code chỉ cần gọi metadata là lấy được role.
+
+</details>
+
+**Câu 25.** Worker gọi model trên Bedrock qua inference profile liên Region và bị `AccessDenied`. Policy chỉ cho phép ARN của inference profile. Thiếu gì?
+
+- A. Access key của Bedrock
+- B. MFA cho role
+- C. ARN của foundation model ở các Region đích
+- D. Security group của worker mở cổng 443 tới mọi Region đích
+
+<details><summary>Đáp án</summary>
+
+**C.** Inference profile chuyển request tới model ở nhiều Region, nên policy phải cho phép cả hai loại ARN.
 
 </details>
 
