@@ -1,6 +1,6 @@
 # 24 · Advanced Identity
 
-[Mục lục](../../README.md) · [Slide 622–650](slides.pdf)
+[Mục lục](../../README.md) · [Slide 627–655](slides.pdf)
 
 ## Ý chính
 

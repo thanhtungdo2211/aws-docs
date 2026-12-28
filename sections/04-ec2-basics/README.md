@@ -1,6 +1,6 @@
 # 04 · EC2 Basics
 
-[Mục lục](../../README.md) · [Slide 41–77](slides.pdf) · [Lab](labs/)
+[Mục lục](../../README.md) · [Report chi tiết](report.md) · [Slide 41–77](slides.pdf) · [Lab](labs/)
 
 ## Ý chính
 

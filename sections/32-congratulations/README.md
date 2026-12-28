@@ -1,6 +1,6 @@
 # 32 · Congratulations
 
-[Mục lục](../../README.md) · [Slide 878–879](slides.pdf)
+[Mục lục](../../README.md) · [Slide 883–884](slides.pdf)
 
 ## Ý chính
 

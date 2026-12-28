@@ -11,22 +11,22 @@
 268 Amazon S3|s3
 294 S3 Advanced
 314 S3 Security|s3-advanced/*.sh
-337 CloudFront and Global Accelerator
-352 AWS Storage Extras
-377 Integration and Messaging|sqs kinesis
-416 Containers on AWS
-441 Serverless Overview|api-gateway
-494 Serverless Architectures
-516 Databases in AWS
-530 Data and Analytics|s3-advanced/*.sql
-563 Machine Learning
-578 Monitoring Audit and Performance
-622 Advanced Identity
-651 Security and Encryption|kms ssm
-700 Amazon VPC
-778 Disaster Recovery and Migrations
-805 More Solutions Architecture
-827 Other Services|cloudformation
-855 White Papers and Architectures
-862 Exam Review and Tips
-878 Congratulations
+340 CloudFront and Global Accelerator
+355 AWS Storage Extras
+380 Integration and Messaging|sqs kinesis
+419 Containers on AWS
+446 Serverless Overview|api-gateway
+499 Serverless Architectures
+521 Databases in AWS
+535 Data and Analytics|s3-advanced/*.sql
+568 Machine Learning
+583 Monitoring Audit and Performance
+627 Advanced Identity
+656 Security and Encryption|kms ssm
+705 Amazon VPC
+783 Disaster Recovery and Migrations
+810 More Solutions Architecture
+832 Other Services|cloudformation
+860 White Papers and Architectures
+867 Exam Review and Tips
+883 Congratulations

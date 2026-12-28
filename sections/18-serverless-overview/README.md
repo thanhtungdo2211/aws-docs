@@ -1,6 +1,6 @@
 # 18 · Serverless Overview
 
-[Mục lục](../../README.md) · [Slide 441–493](slides.pdf) · [Lab](labs/)
+[Mục lục](../../README.md) · [Slide 446–498](slides.pdf) · [Lab](labs/)
 
 ## Ý chính
 

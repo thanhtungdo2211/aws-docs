@@ -1,6 +1,6 @@
 # 21 · Data and Analytics
 
-[Mục lục](../../README.md) · [Slide 530–562](slides.pdf) · [Lab](labs/)
+[Mục lục](../../README.md) · [Slide 535–567](slides.pdf) · [Lab](labs/)
 
 ## Ý chính
 

@@ -1,6 +1,6 @@
 # 15 · AWS Storage Extras
 
-[Mục lục](../../README.md) · [Slide 352–376](slides.pdf)
+[Mục lục](../../README.md) · [Slide 355–379](slides.pdf)
 
 ## Ý chính
 

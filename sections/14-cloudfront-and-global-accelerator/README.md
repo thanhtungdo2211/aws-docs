@@ -1,6 +1,6 @@
 # 14 · CloudFront and Global Accelerator
 
-[Mục lục](../../README.md) · [Slide 337–351](slides.pdf)
+[Mục lục](../../README.md) · [Slide 340–354](slides.pdf)
 
 ## Ý chính
 

@@ -1,6 +1,6 @@
 # 25 · Security and Encryption
 
-[Mục lục](../../README.md) · [Slide 651–699](slides.pdf) · [Lab](labs/)
+[Mục lục](../../README.md) · [Slide 656–704](slides.pdf) · [Lab](labs/)
 
 ## Ý chính
 

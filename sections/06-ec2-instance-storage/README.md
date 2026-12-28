@@ -1,6 +1,6 @@
 # 06 · EC2 Instance Storage
 
-[Mục lục](../../README.md) · [Slide 94–118](slides.pdf) · [Lab](labs/)
+[Mục lục](../../README.md) · [Report chi tiết](report.md) · [Slide 94–118](slides.pdf) · [Lab](labs/)
 
 ## Ý chính
 

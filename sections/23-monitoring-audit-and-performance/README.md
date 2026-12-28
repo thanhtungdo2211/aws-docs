@@ -1,6 +1,6 @@
 # 23 · Monitoring Audit and Performance
 
-[Mục lục](../../README.md) · [Slide 578–621](slides.pdf)
+[Mục lục](../../README.md) · [Slide 583–626](slides.pdf)
 
 ## Ý chính
 
