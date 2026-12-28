@@ -1,6 +1,6 @@
 # 22 · Machine Learning
 
-[Mục lục](../../README.md) · [Slide 563–577](slides.pdf)
+[Mục lục](../../README.md) · [Slide 568–582](slides.pdf)
 
 ## Ý chính
 

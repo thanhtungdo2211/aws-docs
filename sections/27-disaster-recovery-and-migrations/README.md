@@ -1,6 +1,6 @@
 # 27 · Disaster Recovery and Migrations
 
-[Mục lục](../../README.md) · [Slide 778–804](slides.pdf)
+[Mục lục](../../README.md) · [Slide 783–809](slides.pdf)
 
 ## Ý chính
 

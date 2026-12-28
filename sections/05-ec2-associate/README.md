@@ -1,6 +1,6 @@
 # 05 · EC2 Associate
 
-[Mục lục](../../README.md) · [Slide 78–93](slides.pdf) · [Lab](labs/)
+[Mục lục](../../README.md) · [Report chi tiết](report.md) · [Slide 78–93](slides.pdf) · [Lab](labs/)
 
 ## Ý chính
 

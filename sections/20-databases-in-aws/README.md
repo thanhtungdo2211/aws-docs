@@ -1,6 +1,6 @@
 # 20 · Databases in AWS
 
-[Mục lục](../../README.md) · [Slide 516–529](slides.pdf)
+[Mục lục](../../README.md) · [Slide 521–534](slides.pdf)
 
 ## Ý chính
 

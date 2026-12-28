@@ -1,6 +1,6 @@
 # 30 · White Papers and Architectures
 
-[Mục lục](../../README.md) · [Slide 855–861](slides.pdf)
+[Mục lục](../../README.md) · [Slide 860–866](slides.pdf)
 
 ## Ý chính
 

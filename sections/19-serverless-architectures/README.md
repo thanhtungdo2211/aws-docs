@@ -1,6 +1,6 @@
 # 19 · Serverless Architectures
 
-[Mục lục](../../README.md) · [Slide 494–515](slides.pdf)
+[Mục lục](../../README.md) · [Slide 499–520](slides.pdf)
 
 ## Ý chính
 

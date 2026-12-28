@@ -1,6 +1,6 @@
 # 31 · Exam Review and Tips
 
-[Mục lục](../../README.md) · [Slide 862–877](slides.pdf)
+[Mục lục](../../README.md) · [Slide 867–882](slides.pdf)
 
 ## Ý chính
 

@@ -1,4 +1,4 @@
-"""Build personal study materials from the original v49 download."""
+"""Build personal study materials from the original v50 download."""
 from pathlib import Path
 import shutil
 import pymupdf
@@ -9,7 +9,7 @@ SOURCE = ROOT / "source"
 
 def sections():
     rows = (ROOT / "sections.txt").read_text().splitlines()
-    starts = [int(row.split()[0]) for row in rows] + [880]
+    starts = [int(row.split()[0]) for row in rows] + [885]
     if starts[0] != 1 or sorted(set(starts)) != starts:
         raise ValueError("Invalid section boundaries")
     for number, row in enumerate(rows, 1):
@@ -19,9 +19,13 @@ def sections():
 
 
 def prepare():
-    with pymupdf.open(SOURCE / "AWS Certified Solutions Architect Slides v49.pdf") as doc:
-        if len(doc) != 879 or "SAA-C03" not in doc[5].get_text():
-            raise ValueError("Expected SAA-C03 slides v49")
+    filename = "AWS Certified Solutions Architect Slides v50.pdf"
+    original = SOURCE / filename
+    if not original.exists():
+        original = ROOT / filename
+    with pymupdf.open(original) as doc:
+        if len(doc) != 884 or "SAA-C03" not in doc[5].get_text():
+            raise ValueError("Expected SAA-C03 slides v50")
         for slug, _, first, last, patterns in sections():
             folder = ROOT / "sections" / slug
             folder.mkdir(parents=True, exist_ok=True)
@@ -56,6 +60,8 @@ def prepare():
                 for item in matches:
                     files = item.rglob("*") if item.is_dir() else [item]
                     for file in files:
+                        if file.name.endswith(":Zone.Identifier"):
+                            continue
                         target = folder / "labs" / file.relative_to(SOURCE)
                         if file.is_file() and not target.exists():
                             target.parent.mkdir(parents=True, exist_ok=True)

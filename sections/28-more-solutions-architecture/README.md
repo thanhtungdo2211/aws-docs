@@ -1,6 +1,6 @@
 # 28 · More Solutions Architecture
 
-[Mục lục](../../README.md) · [Slide 805–826](slides.pdf)
+[Mục lục](../../README.md) · [Slide 810–831](slides.pdf)
 
 ## Ý chính
 
