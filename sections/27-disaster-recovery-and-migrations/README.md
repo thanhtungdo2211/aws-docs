@@ -1,6 +1,6 @@
 # 27 · Disaster Recovery and Migrations
 
-[Mục lục](../../README.md) · [Slide 783–809](slides.pdf)
+[Mục lục](../../README.md) · [Report chi tiết](report.md) · [Slide 783–809](slides.pdf) · [Whitepaper DR](disaster-recovery-workloads-on-aws.pdf)
 
 ## Ý chính
 
